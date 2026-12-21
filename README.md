@@ -1,12 +1,14 @@
 # Release Relay
 
-Release Relay gives a small software team one place to answer a concrete question before deploying. **Which checks have passed, what is still blocking approval, and what do we do if the release goes wrong?**
+I built Release Relay for small software teams that need to see which checks have passed, what blocks approval, and how to roll back if a release goes wrong.
 
 ![Checkout release with a blocked payment smoke test](docs/release-board.png)
 
 ## What it does
 
 - Create a release with a service, version, owner, required and optional checks, and a rollback plan.
+- Filter checks by status. Readiness always counts every required check, including hidden ones.
+- Delete a newly created release after confirmation. Recording a check or decision permanently closes this option to protect the history.
 - Record check results with an actor and evidence. Passed and blocked results both require evidence.
 - Record a no-go decision and resolve checks afterward. The API rejects approval if any required check is pending or blocked.
 - Record an actual rollback after approval. The latest 100 events show who recorded each change, when it happened, and what they entered.
@@ -53,6 +55,7 @@ Each mutation sends the revision the user viewed. The API reads that revision, v
 | `POST /api/releases` | Create a release. |
 | `GET /api/releases/:id` | Read a release and its activity. |
 | `PATCH /api/releases/:id/checks/:checkId` | Update a check and its evidence. |
+| `DELETE /api/releases/:id` | Send `{ "revision": 0 }` for an untouched release. Returns 204 on success, 400 for invalid input, 404 for a missing release or 409 if it changed. |
 | `POST /api/releases/:id/decisions` | Record a go, no-go, or rollback decision. |
 
 ## Tests
@@ -64,7 +67,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The integration suite starts a disposable MongoDB process and checks invalid data, missing records, required and optional checks, decision transitions, persistence, stale revisions, and concurrent writes. The browser test runs the built app through the checkout scenario, verifies persistence after reload, checks that the mobile layout fits, and creates a release. The first test run downloads a MongoDB binary if it is missing.
+The seven API integration tests use a disposable MongoDB process to check validation, decision transitions, stale writes, and deletion. The Chromium test covers the checkout demo, check filtering, activity after reload, mobile layout, and the delete workflow in two browser sessions. The first test run downloads a MongoDB binary if it is missing.
 
 ## Known limitations
 
@@ -75,4 +78,12 @@ The integration suite starts a disposable MongoDB process and checks invalid dat
 
 ## Code0 usage
 
-The CodeZero VS Code extension was installed and signed in. The three assessment activities are pending verification. [CodeZero on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=frigga.code0)
+I used the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) with Codex CLI. I selected the CLI through **Locate a CLI** when automatic detection failed. The table pairs each use with verification in the source or the test suite.
+
+| Activity | How Code0 helped | Verification and outcome |
+| --- | --- | --- |
+| 1. Map the release data | Traced checks, activity, rollback details, and revisions from the MongoDB document to the Express routes. | The API tests confirm that the list returns summaries and the detail response includes saved checks and activity. |
+| 2. Review validation and concurrent updates | Pointed out where Zod requires evidence and where the MongoDB write matches the release ID and revision. | Giving a check a passing status with blank evidence returns 400. A stale approval returns 409. The race test confirms that only one competing update is saved. |
+| 3. Trace a check edit | Followed the check form through the PATCH request to the write that saves the result and its activity entry. It suggested a filtering regression test. | In Chromium, resolving the payment smoke test removes it from the **Blocked** view. The new evidence is still visible in **Activity** after reload. |
+| 4. Add filtering and limited deletion | Helped implement a display-only filter and a MongoDB delete guarded by the initial revision. | Filtering leaves the approval count intact. The browser tests cover cancellation and confirmed deletion. The API test records a no-go just before deletion and confirms that the decision survives. |
+| 5. Fix TypeScript build errors | Suggested declaring the HTTP status field explicitly and typing the mocked query with the MongoDB driver's `Filter<Release>` type. | The TypeScript and Vite build passes with strict and erasable syntax checks enabled. All seven MongoDB integration tests and the Chromium test pass. |
