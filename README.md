@@ -33,8 +33,8 @@ To run the production build locally, stop the development servers, then run `npm
 ## Two-minute demo
 
 1. Open **Checkout reliability update**. Two of three required checks have passed. The **Payment smoke test** is blocked because a retry produced a duplicate authorization.
-2. Use **Record no-go** and enter a reason. Open the blocked check, select **Passed**, then add evidence such as “Staging retry returned one authorization.”
-3. Record a go decision. Open **Activity** to see the original failure, the no-go decision, the rerun and the approval.
+2. Use **Put on hold** and enter a reason. Open the blocked check, select **Passed**, then add evidence such as “Staging retry returned one authorization.”
+3. Select **Approve release**. Open **Activity** to see the original failure, the no-go decision, the rerun and the approval.
 4. Use **Record rollback** to enter the result of a simulated rollback. Reload the page to verify the decision was saved.
 
 <details>

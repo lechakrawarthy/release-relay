@@ -33,13 +33,13 @@ test('the landing page opens a checkout sandbox that persists, isolates, and res
       await page.getByRole('link', { name: 'See the workflow' }).click();
       await expect(page.getByRole('heading', { name: 'Inside the checkout release' })).toBeInViewport();
       await page.getByRole('link', { name: 'Open the release board' }).click();
-      const approval = page.getByRole('button', { name: 'Record go decision' });
+      const approval = page.getByRole('button', { name: 'Approve release' });
       await expect(page.getByText('Changes stay in this browser tab.', { exact: false })).toBeVisible();
       await expect(approval).toBeDisabled();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
-      await page.getByRole('button', { name: 'Update Payment smoke test' }).click();
-      await page.getByLabel('Status', { exact: true }).selectOption('passed');
+      await page.getByRole('button', { name: /Blocked · Alex Rivera/ }).click();
+      await page.getByRole('radio', { name: 'Passed' }).check();
       await page.getByLabel('Evidence').fill('A staging retry returned one authorization.');
       await page.getByRole('button', { name: 'Save check' }).click();
       await expect(approval).toBeEnabled();
@@ -49,7 +49,7 @@ test('the landing page opens a checkout sandbox that persists, isolates, and res
       const independentTab = await context.newPage();
       try {
         await independentTab.goto(new URL('#demo-checkout', url).href);
-        await expect(independentTab.getByRole('button', { name: 'Record go decision' })).toBeDisabled();
+        await expect(independentTab.getByRole('button', { name: 'Approve release' })).toBeDisabled();
       } finally {
         await independentTab.close();
       }

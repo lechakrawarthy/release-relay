@@ -14,8 +14,12 @@ export function Modal({ title, children, error, busy, onClose }: {
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    dialog?.querySelector<HTMLElement>('input, textarea')?.focus();
     return () => dialog?.close();
   }, []);
+  useEffect(() => {
+    if (error) ref.current?.scrollTo(0, 0);
+  }, [error]);
 
   return (
     <dialog ref={ref} aria-labelledby="dialog-title" onCancel={(event) => {
@@ -93,10 +97,11 @@ export function CreateForm({ busy, onClose, save }: { busy: boolean; onClose: ()
           <label>Release owner<input name="owner" required maxLength={60} /></label>
         </div>
         <label>What is changing?<textarea name="description" required maxLength={1200} rows={2} /></label>
-        <label>Rollback trigger<input name="rollbackTrigger" required maxLength={400} /></label>
-        <label>Rollback steps<textarea name="rollbackSteps" required maxLength={1600} rows={2} /></label>
+        <label>Rollback trigger<input name="rollbackTrigger" placeholder="For example, checkout errors exceed 2% for 5 minutes" required maxLength={400} /></label>
+        <label>Rollback steps<textarea name="rollbackSteps" placeholder="Include the last stable version and how to verify recovery." required maxLength={1600} rows={2} /></label>
         <div className="form-section">
           <h3>Release checks</h3>
+          <p className="field-help">Choose at least one required check. Each must pass before approval.</p>
           {checks.map((check, index) => (
             <div className="check-field" key={check.id}>
               <label>Check {index + 1}<input value={check.label} required maxLength={90}
@@ -122,7 +127,8 @@ export function CheckForm({ release, check, busy, onClose, save }: {
   release: Release; check: Check; busy: boolean; onClose: () => void; save: Save;
 }) {
   const [status, setStatus] = useState<CheckStatus>(check.status);
-  const [evidence, setEvidence] = useState(check.evidence);
+  const [notes, setNotes] = useState<Partial<Record<CheckStatus, string>>>({ [check.status]: check.evidence });
+  const evidence = notes[status] ?? '';
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -133,13 +139,22 @@ export function CheckForm({ release, check, busy, onClose, save }: {
     <form onSubmit={submit}>
       <fieldset disabled={busy}>
         <label>Checked by<input name="actor" defaultValue={check.owner} required maxLength={60} /></label>
-        <label><span id="check-status-label">Status</span><select aria-labelledby="check-status-label" value={status}
-          onChange={(event) => setStatus(event.target.value as CheckStatus)}>
-          {Object.entries(checkLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>
+        <fieldset className="result-options">
+          <legend>Check result</legend>
+          {(['pending', 'blocked', 'passed'] as const).map((value) => (
+            <label key={value} data-result={value}>
+              <input type="radio" name="status" checked={status === value} onChange={() => setStatus(value)} />
+              {checkLabels[value]}
+            </label>
+          ))}
+        </fieldset>
+        {status !== check.status && check.evidence && <p className="previous-note">
+          <strong>Previous result · {checkLabels[check.status]}</strong>{check.evidence}
+        </p>}
         <label>Evidence {status === 'pending' && '(optional)'}
-          <textarea value={evidence} onChange={(event) => setEvidence(event.target.value)}
-            required={status !== 'pending'} maxLength={500} rows={4} placeholder="Summarize the result or paste a link." />
+          <textarea value={evidence} onChange={(event) => setNotes({ ...notes, [status]: event.target.value })}
+            required={status !== 'pending'} maxLength={500} rows={4}
+            placeholder={status === 'blocked' ? 'Describe the failure or link to the failed run.' : 'Describe the result or paste a link to the run.'} />
         </label>
       </fieldset>
       <Footer busy={busy} onClose={onClose} label="Save check" />
@@ -148,8 +163,8 @@ export function CheckForm({ release, check, busy, onClose, save }: {
 }
 
 export const actionLabels: Record<Action, string> = {
-  approve: 'Record go decision',
-  hold: 'Record no-go',
+  approve: 'Approve release',
+  hold: 'Put on hold',
   rollback: 'Record rollback',
 };
 
@@ -167,11 +182,17 @@ export function DecisionForm({ release, action, busy, onClose, save }: {
 
   return (
     <form onSubmit={submit}>
-      {action === 'rollback' && <p className="dialog-note">Carry out the rollback outside Release Relay, then record the result here.</p>}
+      <p className="dialog-note">{release.service} · {release.version} · {release.environment}</p>
+      {action === 'approve' && <p className="dialog-note">Approval locks the checklist. Deployment is a separate step.</p>}
+      {action === 'rollback' && <p className="dialog-note">After restoring the service, record the outcome here.</p>}
       <fieldset disabled={busy}>
         <label>Recorded by<input name="actor" defaultValue={release.owner} required maxLength={60} /></label>
         <label>{action === 'rollback' ? 'Rollback result' : 'Decision note'}
-          <textarea name="note" required maxLength={500} rows={4} />
+          <textarea name="note" required maxLength={500} rows={4} placeholder={{
+            approve: 'What gives you confidence to ship?',
+            hold: 'What needs to change before approval?',
+            rollback: 'Which version did you restore? What did you verify?',
+          }[action]} />
         </label>
       </fieldset>
       <Footer busy={busy} onClose={onClose} label={actionLabels[action]} danger={action !== 'approve'} />

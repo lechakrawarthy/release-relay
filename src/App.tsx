@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Activity as ActivityIcon, AlertTriangle, ArrowLeft, ArrowRight, Check as CheckIcon,
   ChevronLeft, ChevronRight, Circle, CircleCheck, CirclePause, Clock3, ClipboardCheck,
-  GitPullRequest, Layers3, ListChecks, PackageOpen, Plus, Rocket, RotateCcw, ShieldCheck, UserRound,
+  GitPullRequest, Layers3, ListChecks, PackageOpen, Plus, LockKeyhole, Rocket, RotateCcw, ShieldCheck, UserRound,
 } from 'lucide-react';
 import { checkLabels, INITIAL_REVISION, releaseLabels } from '../shared/releases.ts';
 import type { Action, Activity, Check, CheckStatus, Release, ReleaseSummary } from '../shared/releases.ts';
@@ -54,7 +54,7 @@ function EvidenceText({ value }: { value: string }) {
 function CheckRow({ check, locked, onEdit }: { check: Check; locked: boolean; onEdit: () => void }) {
   const Icon = { passed: CheckIcon, pending: Circle, blocked: AlertTriangle }[check.status];
   return (
-    <li className="check-row">
+    <li className="check-row" data-status={check.status}>
       <span className={'check-indicator ' + check.status}><Icon size={15} /></span>
       <div className="check-info">
         <div className="check-title">{check.label} {!check.required && <span className="optional">Optional</span>}</div>
@@ -92,13 +92,15 @@ function ReleaseDetail({ release, show }: { release: Release; show: (dialog: Dia
   const state = readiness(release);
   const locked = release.status === 'approved' || release.status === 'rolled_back';
   const allPassed = state.passed === state.total;
+  const unresolved = release.checks.filter((check) => check.required && check.status !== 'passed');
+  const nextCheck = unresolved.find((check) => check.status === 'blocked') ?? unresolved[0];
+  const decision = release.activity.find((event) => event.kind !== 'created' && event.kind !== 'check');
   const decisionMessage = {
-    reviewing: allPassed ? 'All required checks have passed.' : 'All required checks must pass before approval.',
-    on_hold: allPassed ? 'The checks are ready for a new decision.' : 'Resolve the required checks to move forward.',
-    approved: 'The go decision is recorded and checks are locked.',
-    rolled_back: 'The rollback result is recorded in the activity log.',
+    reviewing: allPassed ? 'All required checks passed. You can approve this release.' : 'Review the remaining checks before approval.',
+    on_hold: allPassed ? 'All required checks passed. Approving will lift the hold.' : 'This release is on hold.',
+    approved: 'Approved for ' + release.environment.toLowerCase() + '. Checks are locked.',
+    rolled_back: 'Rollback complete. Start a new release for the next attempt.',
   }[release.status];
-  const width = (value: number) => String(value / state.total * 100) + '%';
 
   return (
     <>
@@ -124,13 +126,8 @@ function ReleaseDetail({ release, show }: { release: Release; show: (dialog: Dia
               <strong className="percentage">{Math.round(state.passed / state.total * 100)}%</strong>
             </div>
             <div className="readiness-track" aria-hidden="true">
-              <span className="track-passed" style={{ width: width(state.passed) }} />
-              <span className="track-blocked" style={{ width: width(state.blocked) }} />
-            </div>
-            <div className="legend">
-              <span><i className="legend-passed" />{state.passed} passed</span>
-              <span><i className="legend-blocked" />{state.blocked} blocked</span>
-              <span><i />{state.pending} pending</span>
+              {release.checks.filter((check) => check.required).map((check) =>
+                <span key={check.id} className={'track-' + check.status} title={check.label} />)}
             </div>
           </section>
 
@@ -174,15 +171,21 @@ function ReleaseDetail({ release, show }: { release: Release; show: (dialog: Dia
           <section className="card decision">
             <div className="side-heading"><span className="feature-icon"><Rocket size={19} /></span><h2>Release decision</h2></div>
             <p>{decisionMessage}</p>
-            {state.blocked > 0 && !locked && <div className="decision-warning"><AlertTriangle size={17} />
-              <span>{state.blocked} required {state.blocked === 1 ? 'check is' : 'checks are'} blocked</span>
-            </div>}
+            {decision && <blockquote className="decision-note">
+              {decision.detail}<footer>{decision.actor} · {dateFormat.format(new Date(decision.at))}</footer>
+            </blockquote>}
+            {nextCheck && <button className={'next-check ' + nextCheck.status}
+              onClick={() => show({ kind: 'check', id: nextCheck.id })}>
+              <span>{checkLabels[nextCheck.status]} · {nextCheck.owner}</span>
+              <strong>{nextCheck.label}</strong>
+              <ChevronRight size={18} />
+            </button>}
             {!locked && (
               <div className="decision-buttons">
                 <button className="button primary" disabled={!allPassed}
-                  onClick={() => show({ kind: 'decision', action: 'approve' })}>Record go decision {allPassed ? <ArrowRight size={17} /> : <ShieldCheck size={17} />}</button>
-                <button className="button secondary" disabled={release.status === 'on_hold'}
-                  onClick={() => show({ kind: 'decision', action: 'hold' })}><CirclePause size={17} /> Record no-go</button>
+                  onClick={() => show({ kind: 'decision', action: 'approve' })}>Approve release {allPassed ? <ArrowRight size={17} /> : <LockKeyhole size={16} />}</button>
+                {release.status !== 'on_hold' && <button className="button secondary"
+                  onClick={() => show({ kind: 'decision', action: 'hold' })}><CirclePause size={17} /> Put on hold</button>}
               </div>
             )}
             {release.status === 'approved' && <button className="button secondary full"
@@ -192,7 +195,7 @@ function ReleaseDetail({ release, show }: { release: Release; show: (dialog: Dia
           <section className="card rollback">
             <div className="side-heading"><span className="feature-icon amber"><RotateCcw size={19} /></span><h2>Rollback plan</h2></div>
             <div className="rollback-content">
-              <h3>Trigger</h3><p>{release.rollbackTrigger}</p>
+              <h3>When to roll back</h3><p>{release.rollbackTrigger}</p>
               <h3>Recovery steps</h3><p>{release.rollbackSteps}</p>
             </div>
           </section>
@@ -220,6 +223,7 @@ export function App() {
   const active = detail?.id === selected ? detail : null;
 
   function select(id: string) {
+    setNotice('');
     setDetailError('');
     setSelected(id);
     if (currentId() !== id) window.location.hash = id;

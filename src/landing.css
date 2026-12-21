@@ -62,7 +62,7 @@
   grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
   align-items: center;
   gap: clamp(28px, 5vw, 72px);
-  padding-block: clamp(48px, 7vw, 104px);
+  padding-block: clamp(44px, 5vw, 80px);
 }
 
 .landing-intro h1 {
@@ -147,22 +147,34 @@
 .landing-preview-bar button:hover { background: #ffffff14; }
 .landing-preview-bar button[aria-pressed="true"] { background: #ffdee6; color: #832338; }
 .landing-preview-bar button:last-child[aria-pressed="true"] { background: #c7f5e1; color: #11513a; }
-.landing-shot { aspect-ratio: 1.52; overflow: hidden; background: #f7f7fb; }
-.landing-preview figcaption {
-  padding: 13px 15px;
-  color: #eee7ff;
-  font-size: 13px;
-  text-align: center;
+.landing-shot { background: white; padding: clamp(14px, 2vw, 28px); color: #282238; }
+.preview-service, .preview-result, .preview-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-
-.landing-preview img {
-  display: block;
-  width: 133%;
-  margin-left: -28%;
-  margin-top: -8%;
-  height: auto;
+.preview-service strong { font: 800 clamp(21px, 2vw, 28px) 'Manrope Variable', sans-serif; letter-spacing: -.045em; }
+.preview-service code { font-size: 13px; color: #604998; padding: 4px 7px; background: #f2eefc; border-radius: 5px; }
+.preview-result {
+  padding: 14px 12px;
+  margin: 17px 0 8px;
+  background: #fff0f3;
+  color: #982f4a;
+  border-radius: 9px;
 }
-
+.preview-result[data-passed="true"] { background: #e3f8ef; color: #16654b; }
+.preview-result span, .preview-check strong { margin-left: auto; font-size: 13px; white-space: nowrap; }
+.preview-check { padding: 14px 4px; font-size: 15px; font-weight: 650; }
+.preview-check + .preview-check { border-top: 1px solid #eeeaf5; }
+.preview-check svg, .preview-result svg { width: 19px; flex-shrink: 0; }
+.landing-preview figcaption { padding: 17px 24px 21px; line-height: 1.5; color: #eee7ff; font-size: 15px; }
+.landing-preview figcaption strong { display: block; color: #c4afff; font-size: 13px; margin-bottom: 5px; }
+@media (max-width: 490px) {
+  .preview-result, .preview-check { font-size: 13px; gap: 6px; }
+  .preview-result span, .preview-check strong { font-size: 11px; }
+  .landing-preview-bar button { padding: 8px 6px; }
+  .landing-nav .landing-source { font-size: 12px; }
+}
 .landing-workflow {
   padding-block: clamp(38px, 5vw, 64px) clamp(48px, 6vw, 78px);
   color: #201d2c;

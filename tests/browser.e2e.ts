@@ -18,7 +18,7 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(harness.base);
       await expect(page.getByRole('heading', { name: 'Checkout reliability update' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Record go decision' })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Approve release' })).toBeDisabled();
       await expect(page.getByText('2 of 3 required checks passed')).toBeVisible();
       if (process.env.CAPTURE_DEMO === '1') {
         await page.screenshot({ path: 'docs/release-board.png', fullPage: true, animations: 'disabled' });
@@ -35,29 +35,30 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       await expect(rows).toHaveCount(2);
       await expect(rows).toContainText(['Integration suite', 'Rollback rehearsal']);
       await expect(page.getByText('2 of 3 required checks passed')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Record go decision' })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Approve release' })).toBeDisabled();
       await filter.getByRole('button', { name: 'Blocked 1' }).click();
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText(['Payment smoke test']);
       await expect(page.getByRole('button', { name: 'Delete release' })).toHaveCount(0);
 
-      await page.getByRole('button', { name: 'Record no-go' }).click();
+      await page.getByRole('button', { name: 'Put on hold' }).click();
       await page.getByLabel('Decision note').fill('Wait for a clean payment retry.');
-      await page.getByRole('dialog').getByRole('button', { name: 'Record no-go' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Put on hold' }).click();
       await expect(page.getByText('Decision recorded.', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Update Payment smoke test' }).click();
       await expect(page.getByRole('dialog', { name: 'Payment smoke test' })).toBeVisible();
-      await page.getByLabel('Status', { exact: true }).selectOption('passed');
+      await page.getByRole('radio', { name: 'Passed' }).check();
+      await expect(page.getByLabel('Evidence')).toHaveValue('');
       await page.getByLabel('Evidence').fill('Retry succeeded with a single authorization.');
       await page.getByRole('button', { name: 'Save check' }).click();
       await expect(page.getByText('No checks match this status.')).toBeVisible();
       await expect(rows).toHaveCount(0);
       await expect(filter.getByRole('button', { name: 'Blocked 0' })).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByRole('button', { name: 'Record go decision' })).toBeEnabled();
+      await expect(page.getByRole('button', { name: 'Approve release' })).toBeEnabled();
 
-      await page.getByRole('button', { name: 'Record go decision' }).click();
+      await page.getByRole('button', { name: 'Approve release' }).click();
       await page.getByLabel('Decision note').fill('Required smoke tests now pass.');
-      await page.getByRole('dialog').getByRole('button', { name: 'Record go decision' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Approve release' }).click();
       await expect(page.getByRole('button', { name: 'Record rollback' })).toBeVisible();
       await page.getByRole('button', { name: 'Activity', exact: true }).click();
       await expect(page.getByText('Go decision recorded', { exact: true })).toBeVisible();
@@ -118,9 +119,9 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
         const other = await otherContext.newPage();
         other.setDefaultTimeout(8000);
         await other.goto(searchUrl);
-        await other.getByRole('button', { name: 'Record no-go' }).click();
+        await other.getByRole('button', { name: 'Put on hold' }).click();
         await other.getByLabel('Decision note').fill('Wait for the catalog benchmark.');
-        await other.getByRole('dialog').getByRole('button', { name: 'Record no-go' }).click();
+        await other.getByRole('dialog').getByRole('button', { name: 'Put on hold' }).click();
         await expect(other.getByText('Decision recorded.', { exact: true })).toBeVisible();
 
         await deleteDialog.getByRole('button', { name: 'Delete release' }).click();
@@ -129,7 +130,7 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
         await expect(deleteButton).toHaveCount(0);
         await page.getByRole('button', { name: 'Activity', exact: true }).click();
         await expect(page.getByText('No-go decision recorded', { exact: true })).toBeVisible();
-        await expect(page.getByText('Wait for the catalog benchmark.')).toBeVisible();
+        await expect(page.getByRole('list').getByText('Wait for the catalog benchmark.', { exact: true })).toBeVisible();
       } finally {
         await otherContext.close();
       }
