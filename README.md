@@ -2,7 +2,9 @@
 
 I built Release Relay for small software teams that need to see which checks have passed, what blocks approval, and how to roll back if a release goes wrong.
 
-![Checkout release with a blocked payment smoke test](docs/release-board.png)
+[Try the live sandbox](https://release-relay-demo.vercel.app/#demo-checkout). It starts with a blocked checkout release. Changes stay in your browser tab, and **Reset demo** restores the sample data. The local setup below runs the full Express and MongoDB app.
+
+![25-second walkthrough of a blocked checkout, a no-go decision, new evidence, approval, and rollback](docs/release-relay-workflow.gif)
 
 ## What it does
 
@@ -35,7 +37,14 @@ To run the production build locally, stop the development servers, then run `npm
 3. Record a go decision. Open **Activity** to see the original failure, the no-go decision, the rerun and the approval.
 4. Use **Record rollback** to enter the result of a simulated rollback. Reload the page to verify the decision was saved.
 
+<details>
+<summary>Static screenshots</summary>
+
+![Checkout release with a blocked payment smoke test](docs/release-board.png)
+
 ![Activity log after the failed check was resolved and the release was approved](docs/decision-history.png)
+
+</details>
 
 ## Architecture and implementation
 
@@ -68,6 +77,8 @@ npm run test:e2e
 ```
 
 The seven API integration tests use a disposable MongoDB process to check validation, decision transitions, stale writes, and deletion. The Chromium test covers the checkout demo, check filtering, activity after reload, mobile layout, and the delete workflow in two browser sessions. The first test run downloads a MongoDB binary if it is missing.
+
+The Vercel sandbox uses the same release rules with sample data stored in browser session storage. Run `npm run build:demo` and `npm run test:demo` to verify reload, isolation between tabs, and reset.
 
 ## Known limitations
 
