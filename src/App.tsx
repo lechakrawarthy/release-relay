@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Activity as ActivityIcon, AlertTriangle, ArrowDownRight, ArrowLeft, ArrowRight, Check as CheckIcon,
+  Activity as ActivityIcon, AlertTriangle, ArrowLeft, ArrowRight, Check as CheckIcon,
   ChevronLeft, ChevronRight, Circle, CircleCheck, CirclePause, Clock3, ClipboardCheck,
   GitPullRequest, Layers3, ListChecks, PackageOpen, Plus, Rocket, RotateCcw, ShieldCheck, UserRound,
 } from 'lucide-react';
@@ -9,6 +9,7 @@ import type { Action, Activity, Check, CheckStatus, Release, ReleaseSummary } fr
 import { api, isDemo } from './api.ts';
 import { ApiError } from './api-error.ts';
 import { resetDemo } from './demo-session.ts';
+import { Brand } from './Brand.tsx';
 import { actionLabels, CheckForm, CreateForm, DecisionForm, DeleteForm, Modal } from './dialogs.tsx';
 
 type DeleteDialog = { kind: 'delete'; release: Pick<Release, 'id' | 'title' | 'revision'> };
@@ -343,9 +344,7 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand"><span className="brand-mark"><ArrowDownRight size={21} strokeWidth={3} /><ArrowDownRight size={21} strokeWidth={3} /></span>
-          <span>Release<span className="brand-accent">Relay</span></span>
-        </div>
+        <Brand link={isDemo} />
         <div className="topbar-actions">
           {isDemo && <button className="button reset-demo" onClick={resetDemo}><RotateCcw size={16} /> Reset demo</button>}
           <button className="button primary" onClick={() => show({ kind: 'create' })}><Plus size={18} /> New release</button>

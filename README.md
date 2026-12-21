@@ -2,7 +2,7 @@
 
 I built Release Relay for small software teams that need to see which checks have passed, what blocks approval, and how to roll back if a release goes wrong.
 
-[Try the live sandbox](https://release-relay-demo.vercel.app/#demo-checkout). It starts with a blocked checkout release. Changes stay in your browser tab, and **Reset demo** restores the sample data. The local setup below runs the full Express and MongoDB app.
+[Visit the live demo](https://release-relay-demo.vercel.app/) or [open the checkout board directly](https://release-relay-demo.vercel.app/#demo-checkout). Changes stay in your browser tab, and **Reset demo** restores the sample data. The local setup below runs the full Express and MongoDB app.
 
 ![25-second walkthrough of a blocked checkout, a no-go decision, new evidence, approval, and rollback](docs/release-relay-workflow.gif)
 
