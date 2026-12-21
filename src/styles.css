@@ -61,6 +61,16 @@ h1, h2, h3, .brand { font-family: 'Manrope Variable', sans-serif; }
 .primary:hover:not(:disabled) { background: var(--deep-purple); }
 .topbar .primary { background: #7956ee; }
 .topbar .primary:hover { background: #6b47dd; }
+.topbar-actions { gap: 8px; }
+.topbar .reset-demo { color: #fff; background: #302942; border-color: #514767; }
+.topbar .reset-demo:hover { background: #493b60; }
+.demo-banner {
+  padding: 8px 15px;
+  background: #efe9ff;
+  color: #5230ba;
+  text-align: center;
+  font-size: 13px;
+}
 .primary:disabled { background: #eae4f9; color: #6d6390; }
 .secondary { background: white; border-color: #dfdbe9; color: #383347; }
 .secondary:hover:not(:disabled) { background: #f8f6ff; border-color: #d4c6f6; }
@@ -289,6 +299,10 @@ input[type="checkbox"] { accent-color: var(--purple); }
   .detail-grid, .detail-main, .detail-side { gap: 12px; }
 }
 @media (max-width: 480px) {
+  .topbar { height: auto; min-height: 61px; flex-wrap: wrap; gap: 8px; padding-block: 8px; }
+  .topbar-actions { gap: 5px; }
+  .topbar-actions .button { gap: 4px; padding-inline: 6px; font-size: 11px; }
+  .topbar-actions .button svg { width: 14px; }
   .detail-side { grid-template-columns: minmax(0, 1fr); }
   .check-row { gap: 6px; }
   .readiness, .decision, .rollback { padding: 15px; }

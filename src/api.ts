@@ -1,15 +1,7 @@
 import type { Action, CheckStatus, NewRelease, Release, ReleaseSummary } from '../shared/releases.ts';
+import { ApiError } from './api-error.ts';
 
-export class ApiError extends Error {
-  readonly code?: string;
-  readonly status?: number;
-
-  constructor(message: string, code?: string, status?: number) {
-    super(message);
-    this.code = code;
-    this.status = status;
-  }
-}
+export const isDemo = import.meta.env.MODE === 'demo';
 
 async function request(path: string, method: 'DELETE', body: unknown): Promise<void>;
 async function request<T>(path: string, method?: 'GET' | 'POST' | 'PATCH', body?: unknown, signal?: AbortSignal): Promise<T>;
@@ -34,7 +26,7 @@ async function request(path: string, method = 'GET', body?: unknown, signal?: Ab
   return payload;
 }
 
-export const api = {
+export const httpApi = {
   list: (page: number, signal?: AbortSignal) => request<{ items: ReleaseSummary[]; hasMore: boolean }>(
     '?page=' + page, 'GET', undefined, signal,
   ),
@@ -47,3 +39,5 @@ export const api = {
   decide: (release: Release, action: Action, input: { actor: string; note: string }) =>
     request<Release>('/' + release.id + '/decisions', 'POST', { ...input, action, revision: release.revision }),
 };
+
+export const api = import.meta.env.MODE === 'demo' ? (await import('./demo-api.ts')).demoApi : httpApi;

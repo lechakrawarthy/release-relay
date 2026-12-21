@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { checkLabels, INITIAL_REVISION } from '../shared/releases.ts';
 import type { Action, Activity, CheckStatus, NewRelease, Release } from '../shared/releases.ts';
@@ -61,10 +60,10 @@ export class RequestError extends Error {
 }
 
 function activity(kind: Activity['kind'], title: string, detail: string, actor: string): Activity {
-  return { id: randomUUID(), kind, title, detail, actor, at: new Date().toISOString() };
+  return { id: crypto.randomUUID(), kind, title, detail, actor, at: new Date().toISOString() };
 }
 
-export function createRelease(input: NewRelease, id: string = randomUUID()): Release {
+export function createRelease(input: NewRelease, id: string = crypto.randomUUID()): Release {
   const created = activity('created', 'Release created', '', input.owner);
   return {
     ...input,
@@ -73,7 +72,7 @@ export function createRelease(input: NewRelease, id: string = randomUUID()): Rel
     status: 'reviewing',
     createdAt: created.at,
     updatedAt: created.at,
-    checks: input.checks.map((check) => ({ ...check, id: randomUUID(), status: 'pending', evidence: '' })),
+    checks: input.checks.map((check) => ({ ...check, id: crypto.randomUUID(), status: 'pending', evidence: '' })),
     activity: [created],
   };
 }
