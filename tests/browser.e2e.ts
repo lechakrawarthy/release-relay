@@ -13,6 +13,7 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
     const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
     try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 940 } });
+      page.setDefaultTimeout(8000);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(harness.base);
@@ -28,6 +29,7 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       await page.getByRole('dialog').getByRole('button', { name: 'Record no-go' }).click();
       await expect(page.getByText('Decision recorded.', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Update Payment smoke test' }).click();
+      await expect(page.getByRole('dialog', { name: 'Payment smoke test' })).toBeVisible();
       await page.getByLabel('Status', { exact: true }).selectOption('passed');
       await page.getByLabel('Evidence').fill('Retry succeeded with a single authorization.');
       await page.getByRole('button', { name: 'Save check' }).click();
@@ -38,8 +40,8 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       await page.getByRole('dialog').getByRole('button', { name: 'Record go decision' }).click();
       await expect(page.getByRole('button', { name: 'Record rollback' })).toBeVisible();
       await page.getByRole('button', { name: 'Activity', exact: true }).click();
-      await expect(page.getByText('Go decision recorded')).toBeVisible();
-      await expect(page.getByText('No-go decision recorded')).toBeVisible();
+      await expect(page.getByText('Go decision recorded', { exact: true })).toBeVisible();
+      await expect(page.getByText('No-go decision recorded', { exact: true })).toBeVisible();
       if (process.env.CAPTURE_DEMO === '1') {
         await page.screenshot({ path: 'docs/decision-history.png', fullPage: true, animations: 'disabled' });
       }

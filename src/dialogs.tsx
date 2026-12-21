@@ -78,7 +78,7 @@ export function CreateForm({ busy, onClose, save }: { busy: boolean; onClose: ()
           <label>Version<input name="version" required maxLength={40} placeholder="v2.8.0" /></label>
         </div>
         <div className="fields-row">
-          <label>Environment<select name="environment"><option>Production</option><option>Staging</option></select></label>
+          <label><span id="environment-label">Environment</span><select name="environment" aria-labelledby="environment-label"><option>Production</option><option>Staging</option></select></label>
           <label>Release owner<input name="owner" required maxLength={60} /></label>
         </div>
         <label>What is changing?<textarea name="description" required maxLength={1200} rows={2} /></label>
@@ -122,7 +122,8 @@ export function CheckForm({ release, check, busy, onClose, save }: {
     <form onSubmit={submit}>
       <fieldset disabled={busy}>
         <label>Checked by<input name="actor" defaultValue={check.owner} required maxLength={60} /></label>
-        <label>Status<select value={status} onChange={(event) => setStatus(event.target.value as CheckStatus)}>
+        <label><span id="check-status-label">Status</span><select aria-labelledby="check-status-label" value={status}
+          onChange={(event) => setStatus(event.target.value as CheckStatus)}>
           {Object.entries(checkLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
         <label>Evidence {status === 'pending' && '(optional)'}

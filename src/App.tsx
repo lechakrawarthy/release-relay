@@ -39,6 +39,14 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toUpperCase();
 }
 
+function EvidenceText({ value }: { value: string }) {
+  const url = URL.parse(value);
+  if (url && (url.protocol === 'https:' || url.protocol === 'http:')) {
+    return <a href={url.href} target="_blank" rel="noreferrer">{value}</a>;
+  }
+  return value;
+}
+
 function CheckRow({ check, locked, onEdit }: { check: Check; locked: boolean; onEdit: () => void }) {
   const Icon = { passed: CheckIcon, pending: Circle, blocked: AlertTriangle }[check.status];
   return (
@@ -47,7 +55,7 @@ function CheckRow({ check, locked, onEdit }: { check: Check; locked: boolean; on
       <div className="check-info">
         <div className="check-title">{check.label} {!check.required && <span className="optional">Optional</span>}</div>
         <div className="check-owner">{check.owner}</div>
-        {check.evidence && <p className="evidence">{check.evidence}</p>}
+        {check.evidence && <p className="evidence"><EvidenceText value={check.evidence} /></p>}
       </div>
       <span className={'badge ' + check.status}>{checkLabels[check.status]}</span>
       {!locked && <button className="icon-button edit-check" onClick={onEdit} aria-label={'Update ' + check.label}>
@@ -67,7 +75,7 @@ function EventRow({ event }: { event: Activity }) {
       <div>
         <strong>{event.title}</strong>
         <div className="event-meta">{event.actor} <span>·</span> <time dateTime={event.at}>{dateFormat.format(new Date(event.at))}</time></div>
-        {event.detail && <p>{event.detail}</p>}
+        {event.detail && <p>{event.kind === 'check' ? <EvidenceText value={event.detail} /> : event.detail}</p>}
       </div>
     </li>
   );
