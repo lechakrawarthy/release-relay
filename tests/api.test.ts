@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import type { Filter } from 'mongodb';
 import type { NewRelease, Release } from '../shared/releases.ts';
 import { releaseStore } from '../server/db.ts';
 import { decide } from '../server/domain.ts';
@@ -30,7 +31,8 @@ async function call(path = '', method = 'GET', body?: unknown) {
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return { status: response.status, body: await response.json(), location: response.headers.get('location') };
+  return { status: response.status, body: response.status === 204 ? await response.text() : await response.json(),
+    location: response.headers.get('location') };
 }
 
 async function create(): Promise<Release> {
@@ -43,6 +45,69 @@ async function create(): Promise<Release> {
 
 const note = { actor: 'Riya', note: 'Decision recorded for the reporting patch.' };
 const pass = { status: 'passed', evidence: 'Export matched the fixture.', actor: 'Riya' };
+
+test('deletes an untouched release and validates IDs and confirmation bodies', async () => {
+  const release = await create();
+  const path = '/' + release.id;
+  const confirmation = { revision: 0 };
+
+  for (const invalid of ['bad%2Fid', '%ZZ', 'a'.repeat(65)]) {
+    assert.equal((await call('/' + invalid, 'DELETE', confirmation)).status, 400);
+  }
+  for (const invalid of [undefined, {}, { revision: '0' }, { revision: 1 }, { revision: 0, extra: true }]) {
+    assert.equal((await call(path, 'DELETE', invalid)).status, 400);
+  }
+  assert.equal((await call('/unknown-release', 'DELETE', confirmation)).status, 404);
+
+  const deleted = await call(path, 'DELETE', confirmation);
+  assert.equal(deleted.status, 204);
+  assert.equal(deleted.body, '');
+  assert.equal((await call(path)).status, 404);
+  assert.equal((await call(path, 'DELETE', confirmation)).status, 404);
+  const list = await call();
+  assert.equal(list.body.items.some((item: Release) => item.id === release.id), false);
+});
+
+test('refuses deletion after a check edit or a decision and preserves history', async () => {
+  const edited = await create();
+  const held = await create();
+  const updates = [
+    await call('/' + edited.id + '/checks/' + edited.checks[0].id, 'PATCH', { ...pass, revision: 0 }),
+    await call('/' + held.id + '/decisions', 'POST', { ...note, action: 'hold', revision: 0 }),
+  ];
+  for (const update of updates) {
+    assert.equal(update.status, 200);
+    const path = '/' + update.body.id;
+    const deletion = await call(path, 'DELETE', { revision: 0 });
+    assert.equal(deletion.status, 409);
+    assert.equal(deletion.body.code, 'stale_release');
+    assert.deepEqual((await call(path)).body, update.body);
+  }
+});
+
+test('preserves the decision that wins immediately before the MongoDB delete', async (context) => {
+  const release = await create();
+  const path = '/' + release.id;
+  const originalDelete = harness.collection.deleteOne.bind(harness.collection);
+  const mock = context.mock.method(harness.collection, 'deleteOne', async (filter?: Filter<Release>) => {
+    const decision = await call(path + '/decisions', 'POST', { ...note, action: 'hold', revision: 0 });
+    assert.equal(decision.status, 200);
+    return originalDelete(filter);
+  });
+  try {
+    const deletion = await call(path, 'DELETE', { revision: 0 });
+    assert.equal(deletion.status, 409);
+    assert.equal(deletion.body.code, 'stale_release');
+  } finally {
+    mock.mock.restore();
+  }
+  assert.equal(mock.mock.callCount(), 1);
+  const saved = (await call(path)).body as Release;
+  assert.equal(saved.revision, 1);
+  assert.equal(saved.status, 'on_hold');
+  assert.deepEqual(saved.activity.map((event) => event.kind), ['hold', 'created']);
+  assert.equal(saved.activity[0].detail, note.note);
+});
 
 test('validates release and evidence, and handles missing records and malformed JSON', async () => {
   assert.equal((await call('', 'POST', { ...input, title: '   ' })).status, 400);

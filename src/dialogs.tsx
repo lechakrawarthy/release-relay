@@ -47,6 +47,17 @@ function Footer({ busy, onClose, label, danger }: {
   );
 }
 
+export function DeleteForm({ title, busy, onClose, onConfirm }: {
+  title: string; busy: boolean; onClose: () => void; onConfirm: () => void;
+}) {
+  return (
+    <form onSubmit={(event) => { event.preventDefault(); onConfirm(); }}>
+      <p className="dialog-note">Permanently delete <strong>{title}</strong>?</p>
+      <Footer busy={busy} onClose={onClose} label="Delete release" danger />
+    </form>
+  );
+}
+
 const blankCheck = () => ({ id: crypto.randomUUID(), label: '', owner: '', required: true });
 
 export function CreateForm({ busy, onClose, save }: { busy: boolean; onClose: () => void; save: Save }) {

@@ -2,6 +2,8 @@ export type CheckStatus = 'pending' | 'passed' | 'blocked';
 export type ReleaseStatus = 'reviewing' | 'on_hold' | 'approved' | 'rolled_back';
 export type Action = 'approve' | 'hold' | 'rollback';
 
+export const INITIAL_REVISION = 0;
+
 export interface NewRelease {
   title: string;
   service: string;

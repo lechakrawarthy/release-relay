@@ -4,7 +4,9 @@ import type { Collection } from 'mongodb';
 import { z, ZodError } from 'zod';
 import type { Release } from '../shared/releases.ts';
 import { releaseStore } from './db.ts';
-import { checkSchema, createRelease, createSchema, decide, decisionSchema, RequestError, updateCheck } from './domain.ts';
+import {
+  checkSchema, createRelease, createSchema, decide, decisionSchema, deleteSchema, releaseIdSchema, RequestError, updateCheck,
+} from './domain.ts';
 
 const pageSchema = z.coerce.number().int().min(1).max(10_000).default(1);
 
@@ -32,6 +34,13 @@ export function createApp(collection: Collection<Release>, staticDirectory?: str
 
   api.get('/releases/:id', async (request, response) => {
     response.json(await store.get(request.params.id));
+  });
+
+  api.delete('/releases/:id', async (request, response) => {
+    const id = releaseIdSchema.parse(request.params.id);
+    deleteSchema.parse(request.body);
+    await store.remove(id);
+    response.status(204).end();
   });
 
   api.patch('/releases/:id/checks/:checkId', async (request, response) => {
@@ -63,8 +72,8 @@ export function createApp(collection: Collection<Release>, staticDirectory?: str
       response.status(error.status).json({ message: error.message, code: error.code });
       return;
     }
-    if (error instanceof SyntaxError && 'status' in error && error.status === 400) {
-      response.status(400).json({ message: 'Send a valid JSON request.' });
+    if ((error instanceof SyntaxError || error instanceof URIError) && 'status' in error && error.status === 400) {
+      response.status(400).json({ message: error instanceof URIError ? 'Invalid URL.' : 'Send a valid JSON request.' });
       return;
     }
     if (error instanceof Error && 'status' in error && error.status === 413) {

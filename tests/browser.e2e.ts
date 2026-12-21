@@ -23,6 +23,22 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       if (process.env.CAPTURE_DEMO === '1') {
         await page.screenshot({ path: 'docs/release-board.png', fullPage: true, animations: 'disabled' });
       }
+      const filter = page.getByLabel('Check status', { exact: true });
+      const rows = page.locator('.check-list').getByRole('listitem');
+      await expect(filter).toHaveValue('all');
+      await expect(rows).toHaveCount(4);
+      await filter.selectOption('pending');
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toContainText(['Notify support']);
+      await filter.selectOption('passed');
+      await expect(rows).toHaveCount(2);
+      await expect(rows).toContainText(['Integration suite', 'Rollback rehearsal']);
+      await expect(page.getByText('2 of 3 required checks passed')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Record go decision' })).toBeDisabled();
+      await filter.selectOption('blocked');
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toContainText(['Payment smoke test']);
+      await expect(page.getByRole('button', { name: 'Delete release' })).toHaveCount(0);
 
       await page.getByRole('button', { name: 'Record no-go' }).click();
       await page.getByLabel('Decision note').fill('Wait for a clean payment retry.');
@@ -33,6 +49,8 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       await page.getByLabel('Status', { exact: true }).selectOption('passed');
       await page.getByLabel('Evidence').fill('Retry succeeded with a single authorization.');
       await page.getByRole('button', { name: 'Save check' }).click();
+      await expect(page.getByText('No checks match this status.')).toBeVisible();
+      await expect(rows).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Record go decision' })).toBeEnabled();
 
       await page.getByRole('button', { name: 'Record go decision' }).click();
@@ -42,6 +60,7 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       await page.getByRole('button', { name: 'Activity', exact: true }).click();
       await expect(page.getByText('Go decision recorded', { exact: true })).toBeVisible();
       await expect(page.getByText('No-go decision recorded', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Delete release' })).toHaveCount(0);
       if (process.env.CAPTURE_DEMO === '1') {
         await page.screenshot({ path: 'docs/decision-history.png', fullPage: true, animations: 'disabled' });
       }
@@ -52,6 +71,8 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       await expect(page.getByText('Rollback recorded', { exact: true })).toBeVisible();
       await page.reload();
       await expect(page.getByText('Rolled back', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Activity', exact: true }).click();
+      await expect(page.getByText('Retry succeeded with a single authorization.', { exact: true })).toBeVisible();
 
       await page.setViewportSize({ width: 390, height: 844 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
@@ -69,6 +90,47 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       await page.getByRole('button', { name: 'Create release' }).click();
       await expect(page.getByRole('heading', { name: 'Warehouse dashboard' })).toBeVisible();
       await expect(page.getByText('0 of 1 required checks passed')).toBeVisible();
+      await expect(filter).toHaveValue('all');
+      const warehouseUrl = page.url();
+      const deleteButton = page.getByRole('button', { name: 'Delete release', exact: true });
+      const deleteDialog = page.getByRole('dialog', { name: 'Delete release' });
+      await deleteButton.click();
+      await expect(deleteDialog.getByText('Warehouse dashboard')).toBeVisible();
+      await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(page.getByRole('heading', { name: 'Warehouse dashboard' })).toBeVisible();
+      await expect(page).toHaveURL(warehouseUrl);
+      await deleteButton.click();
+      await deleteDialog.getByRole('button', { name: 'Delete release' }).click();
+      await expect(page.getByText('Release deleted.', { exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Checkout reliability update' })).toBeVisible();
+      await expect(page).toHaveURL(harness.base + '/#demo-checkout');
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Checkout reliability update' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Warehouse dashboard/ })).toHaveCount(0);
+
+      const searchUrl = harness.base + '/#demo-search';
+      await page.getByRole('button', { name: /Search index refresh/ }).click();
+      await deleteButton.click();
+      const otherContext = await browser.newContext();
+      try {
+        const other = await otherContext.newPage();
+        other.setDefaultTimeout(8000);
+        await other.goto(searchUrl);
+        await other.getByRole('button', { name: 'Record no-go' }).click();
+        await other.getByLabel('Decision note').fill('Wait for the catalog benchmark.');
+        await other.getByRole('dialog').getByRole('button', { name: 'Record no-go' }).click();
+        await expect(other.getByText('Decision recorded.', { exact: true })).toBeVisible();
+
+        await deleteDialog.getByRole('button', { name: 'Delete release' }).click();
+        await expect(page.getByText('Only untouched releases can be deleted.')).toBeVisible();
+        await expect(page).toHaveURL(searchUrl);
+        await expect(deleteButton).toHaveCount(0);
+        await page.getByRole('button', { name: 'Activity', exact: true }).click();
+        await expect(page.getByText('No-go decision recorded', { exact: true })).toBeVisible();
+        await expect(page.getByText('Wait for the catalog benchmark.')).toBeVisible();
+      } finally {
+        await otherContext.close();
+      }
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

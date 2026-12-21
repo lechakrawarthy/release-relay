@@ -1,5 +1,6 @@
 import { MongoClient, MongoServerError } from 'mongodb';
 import type { Collection } from 'mongodb';
+import { INITIAL_REVISION } from '../shared/releases.ts';
 import type { Release, ReleaseSummary } from '../shared/releases.ts';
 import { RequestError } from './domain.ts';
 
@@ -35,6 +36,12 @@ export function releaseStore(collection: Collection<Release>) {
       return { items, hasMore: rows.length > pageSize };
     },
     get,
+    async remove(id: string) {
+      const result = await collection.deleteOne({ id, revision: INITIAL_REVISION });
+      if (result.deletedCount === 1) return;
+      await get(id);
+      throw new RequestError(409, 'Only untouched releases can be deleted.', 'stale_release');
+    },
     async insert(release: Release) {
       try {
         // The driver can add _id to its input. Keep the public response separate.

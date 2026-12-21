@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { checkLabels } from '../shared/releases.ts';
+import { checkLabels, INITIAL_REVISION } from '../shared/releases.ts';
 import type { Action, Activity, CheckStatus, NewRelease, Release } from '../shared/releases.ts';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -46,6 +46,9 @@ export const decisionSchema = z.strictObject({
   note: text(500),
 });
 
+export const releaseIdSchema = z.string().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/);
+export const deleteSchema = z.strictObject({ revision: z.literal(INITIAL_REVISION) });
+
 export class RequestError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -66,7 +69,7 @@ export function createRelease(input: NewRelease, id: string = randomUUID()): Rel
   return {
     ...input,
     id,
-    revision: 0,
+    revision: INITIAL_REVISION,
     status: 'reviewing',
     createdAt: created.at,
     updatedAt: created.at,

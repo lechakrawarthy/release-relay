@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity as ActivityIcon, AlertTriangle, ArrowDownRight, ArrowLeft, ArrowRight, Check as CheckIcon,
   ChevronLeft, ChevronRight, Circle, CircleCheck, CirclePause, Clock3, ClipboardCheck,
   GitPullRequest, Layers3, ListChecks, PackageOpen, Plus, Rocket, RotateCcw, ShieldCheck, UserRound,
 } from 'lucide-react';
-import { checkLabels, releaseLabels } from '../shared/releases.ts';
-import type { Action, Activity, Check, Release, ReleaseSummary } from '../shared/releases.ts';
+import { checkLabels, INITIAL_REVISION, releaseLabels } from '../shared/releases.ts';
+import type { Action, Activity, Check, CheckStatus, Release, ReleaseSummary } from '../shared/releases.ts';
 import { api, ApiError } from './api.ts';
-import { actionLabels, CheckForm, CreateForm, DecisionForm, Modal } from './dialogs.tsx';
+import { actionLabels, CheckForm, CreateForm, DecisionForm, DeleteForm, Modal } from './dialogs.tsx';
 
-type Dialog = { kind: 'create' } | { kind: 'check'; id: string } | { kind: 'decision'; action: Action };
+type DeleteDialog = { kind: 'delete'; release: Pick<Release, 'id' | 'title' | 'revision'> };
+type Dialog = { kind: 'create' } | { kind: 'check'; id: string } | { kind: 'decision'; action: Action } | DeleteDialog;
 const currentId = () => window.location.hash.slice(1);
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.';
 const dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -83,6 +84,8 @@ function EventRow({ event }: { event: Activity }) {
 
 function ReleaseDetail({ release, show }: { release: Release; show: (dialog: Dialog) => void }) {
   const [tab, setTab] = useState<'checks' | 'activity'>('checks');
+  const [filter, setFilter] = useState<'all' | CheckStatus>('all');
+  const visibleChecks = release.checks.filter((check) => filter === 'all' || check.status === filter);
   const state = readiness(release);
   const locked = release.status === 'approved' || release.status === 'rolled_back';
   const allPassed = state.passed === state.total;
@@ -104,6 +107,8 @@ function ReleaseDetail({ release, show }: { release: Release; show: (dialog: Dia
           <span><GitPullRequest size={15} /> <code>{release.version}</code></span>
           <span><Layers3 size={15} /> {release.environment}</span>
           <span><UserRound size={15} /> {release.owner}</span>
+          {release.revision === INITIAL_REVISION && <button className="button secondary delete-release"
+            onClick={() => show({ kind: 'delete', release })}>Delete release</button>}
         </div>
       </section>
 
@@ -136,10 +141,19 @@ function ReleaseDetail({ release, show }: { release: Release; show: (dialog: Dia
               </button>
             </div>
             {tab === 'checks' ? (
-              <ul className="check-list">
-                {release.checks.map((check) => <CheckRow key={check.id} check={check} locked={locked}
-                  onEdit={() => show({ kind: 'check', id: check.id })} />)}
-              </ul>
+              <>
+                <div className="check-filter">
+                  <label htmlFor="check-filter">Check status</label>
+                  <select id="check-filter" value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
+                    <option value="all">All</option>
+                    {Object.entries(checkLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </div>
+                {visibleChecks.length ? <ul className="check-list">
+                  {visibleChecks.map((check) => <CheckRow key={check.id} check={check} locked={locked}
+                    onEdit={() => show({ kind: 'check', id: check.id })} />)}
+                </ul> : <p className="check-empty" role="status">No checks match this status.</p>}
+              </>
             ) : (
               <ol className="event-list">
                 {release.activity.map((event) => <EventRow key={event.id} event={event} />)}
@@ -193,6 +207,7 @@ export function App() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const deleting = useRef(false);
   const [notice, setNotice] = useState('');
   const active = detail?.id === selected ? detail : null;
 
@@ -271,6 +286,54 @@ export function App() {
     }
   }
 
+  function finishRemoval(id: string, message: string) {
+    setDetail((previous) => previous?.id === id ? null : previous);
+    setList((previous) => previous && { ...previous, items: previous.items.filter((item) => item.id !== id) });
+    if (currentId() === id) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      setSelected('');
+      setDetailError('');
+      setPage(1);
+    }
+    setReload((count) => count + 1);
+    setDialog(null);
+    setNotice(message);
+  }
+
+  async function deleteRelease(release: DeleteDialog['release']) {
+    if (deleting.current) return;
+    deleting.current = true;
+    setBusy(true);
+    setFormError('');
+    try {
+      await api.remove(release);
+      finishRemoval(release.id, 'Release deleted.');
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        finishRemoval(release.id, 'This release is no longer available.');
+      } else if (error instanceof ApiError && error.code === 'stale_release') {
+        try {
+          const latest = await api.get(release.id);
+          if (currentId() === release.id) setDetail(latest);
+          setReload((count) => count + 1);
+          setDialog(null);
+          setNotice(error.message);
+        } catch (refreshError) {
+          if (refreshError instanceof ApiError && refreshError.status === 404) {
+            finishRemoval(release.id, 'This release is no longer available.');
+          } else {
+            setFormError(errorMessage(refreshError));
+          }
+        }
+      } else {
+        setFormError(errorMessage(error));
+      }
+    } finally {
+      deleting.current = false;
+      setBusy(false);
+    }
+  }
+
   const check = dialog?.kind === 'check' ? active?.checks.find((item) => item.id === dialog.id) : undefined;
   const close = () => setDialog(null);
   const retry = () => { setListError(''); setDetailError(''); setReload((count) => count + 1); };
@@ -333,6 +396,9 @@ export function App() {
       </Modal>}
       {dialog?.kind === 'decision' && active && <Modal title={actionLabels[dialog.action]} error={formError} busy={busy} onClose={close}>
         <DecisionForm action={dialog.action} release={active} busy={busy} onClose={close} save={save} />
+      </Modal>}
+      {dialog?.kind === 'delete' && <Modal title="Delete release" error={formError} busy={busy} onClose={close}>
+        <DeleteForm title={dialog.release.title} busy={busy} onClose={close} onConfirm={() => void deleteRelease(dialog.release)} />
       </Modal>}
     </div>
   );
