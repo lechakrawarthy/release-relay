@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { chromium, expect } from '@playwright/test';
+import { seedDemo } from '../server/demo.ts';
+import { startHarness } from './harness.ts';
+
+test('checkout demo, mobile layout, and release creation in Chromium', async () => {
+  const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+  const harness = await startHarness(dist);
+  try {
+    await seedDemo(harness.collection);
+    const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 940 } });
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.goto(harness.base);
+      await expect(page.getByRole('heading', { name: 'Checkout reliability update' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Record go decision' })).toBeDisabled();
+      await expect(page.getByText('2 of 3 required checks passed')).toBeVisible();
+      if (process.env.CAPTURE_DEMO === '1') {
+        await page.screenshot({ path: 'docs/release-board.png', fullPage: true, animations: 'disabled' });
+      }
+
+      await page.getByRole('button', { name: 'Record no-go' }).click();
+      await page.getByLabel('Decision note').fill('Wait for a clean payment retry.');
+      await page.getByRole('dialog').getByRole('button', { name: 'Record no-go' }).click();
+      await expect(page.getByText('Decision recorded.', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Update Payment smoke test' }).click();
+      await page.getByLabel('Status', { exact: true }).selectOption('passed');
+      await page.getByLabel('Evidence').fill('Retry succeeded with a single authorization.');
+      await page.getByRole('button', { name: 'Save check' }).click();
+      await expect(page.getByRole('button', { name: 'Record go decision' })).toBeEnabled();
+
+      await page.getByRole('button', { name: 'Record go decision' }).click();
+      await page.getByLabel('Decision note').fill('Required smoke tests now pass.');
+      await page.getByRole('dialog').getByRole('button', { name: 'Record go decision' }).click();
+      await expect(page.getByRole('button', { name: 'Record rollback' })).toBeVisible();
+      await page.getByRole('button', { name: 'Activity', exact: true }).click();
+      await expect(page.getByText('Go decision recorded')).toBeVisible();
+      await expect(page.getByText('No-go decision recorded')).toBeVisible();
+      if (process.env.CAPTURE_DEMO === '1') {
+        await page.screenshot({ path: 'docs/decision-history.png', fullPage: true, animations: 'disabled' });
+      }
+
+      await page.getByRole('button', { name: 'Record rollback' }).click();
+      await page.getByLabel('Rollback result').fill('Redeployed v2.7.4 and verified payment recovery.');
+      await page.getByRole('dialog').getByRole('button', { name: 'Record rollback' }).click();
+      await expect(page.getByText('Rollback recorded', { exact: true })).toBeVisible();
+      await page.reload();
+      await expect(page.getByText('Rolled back', { exact: true })).toBeVisible();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      await page.getByRole('button', { name: 'New release' }).click();
+      await page.getByLabel('Release name').fill('Warehouse dashboard');
+      await page.getByLabel('Service', { exact: true }).fill('warehouse');
+      await page.getByLabel('Version', { exact: true }).fill('v1.2.0');
+      await page.getByLabel('Environment').selectOption('Staging');
+      await page.getByLabel('Release owner').fill('Riya');
+      await page.getByLabel('What is changing?').fill('Makes the queue easier to scan.');
+      await page.getByLabel('Rollback trigger').fill('Queue stops loading.');
+      await page.getByLabel('Rollback steps').fill('Deploy the previous version.');
+      await page.getByLabel('Check 1', { exact: true }).fill('Verify the queue');
+      await page.getByRole('dialog').getByLabel('Owner', { exact: true }).fill('Riya');
+      await page.getByRole('button', { name: 'Create release' }).click();
+      await expect(page.getByRole('heading', { name: 'Warehouse dashboard' })).toBeVisible();
+      await expect(page.getByText('0 of 1 required checks passed')).toBeVisible();
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await harness.close();
+  }
+});
