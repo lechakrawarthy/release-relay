@@ -23,19 +23,20 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       if (process.env.CAPTURE_DEMO === '1') {
         await page.screenshot({ path: 'docs/release-board.png', fullPage: true, animations: 'disabled' });
       }
-      const filter = page.getByLabel('Check status', { exact: true });
+      const filter = page.getByRole('group', { name: 'Check status' });
+      const allChecks = filter.getByRole('button', { name: /^All / });
       const rows = page.locator('.check-list').getByRole('listitem');
-      await expect(filter).toHaveValue('all');
+      await expect(allChecks).toHaveAttribute('aria-pressed', 'true');
       await expect(rows).toHaveCount(4);
-      await filter.selectOption('pending');
+      await filter.getByRole('button', { name: 'Pending 1' }).click();
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText(['Notify support']);
-      await filter.selectOption('passed');
+      await filter.getByRole('button', { name: 'Passed 2' }).click();
       await expect(rows).toHaveCount(2);
       await expect(rows).toContainText(['Integration suite', 'Rollback rehearsal']);
       await expect(page.getByText('2 of 3 required checks passed')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Record go decision' })).toBeDisabled();
-      await filter.selectOption('blocked');
+      await filter.getByRole('button', { name: 'Blocked 1' }).click();
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText(['Payment smoke test']);
       await expect(page.getByRole('button', { name: 'Delete release' })).toHaveCount(0);
@@ -51,6 +52,7 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       await page.getByRole('button', { name: 'Save check' }).click();
       await expect(page.getByText('No checks match this status.')).toBeVisible();
       await expect(rows).toHaveCount(0);
+      await expect(filter.getByRole('button', { name: 'Blocked 0' })).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByRole('button', { name: 'Record go decision' })).toBeEnabled();
 
       await page.getByRole('button', { name: 'Record go decision' }).click();
@@ -90,7 +92,7 @@ test('checkout demo, mobile layout, and release creation in Chromium', async () 
       await page.getByRole('button', { name: 'Create release' }).click();
       await expect(page.getByRole('heading', { name: 'Warehouse dashboard' })).toBeVisible();
       await expect(page.getByText('0 of 1 required checks passed')).toBeVisible();
-      await expect(filter).toHaveValue('all');
+      await expect(allChecks).toHaveAttribute('aria-pressed', 'true');
       const warehouseUrl = page.url();
       const deleteButton = page.getByRole('button', { name: 'Delete release', exact: true });
       const deleteDialog = page.getByRole('dialog', { name: 'Delete release' });

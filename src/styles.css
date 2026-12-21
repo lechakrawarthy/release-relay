@@ -213,9 +213,45 @@ h2 { font-weight: 850; letter-spacing: -.028em; font-size: 17px; }
 }
 .tabs button.active { color: var(--deep-purple); border-bottom-color: var(--purple); }
 .tabs button span { border-radius: 7px; padding: 2px 6px; background: #f0ecf9; font-size: 10px; }
-.check-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 17px; }
-.check-filter label { display: inline; }
-.check-filter select { width: auto; }
+.check-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 12px 16px;
+  background: #faf9fd;
+  border-bottom: 1px solid var(--line);
+}
+.check-filter button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 9px;
+  background: transparent;
+  color: #554e67;
+  font-size: 12px;
+  font-weight: 750;
+}
+.check-filter button span {
+  min-width: 19px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: #eae6f3;
+}
+.check-filter [data-status="blocked"] span { background: #fbe0e6; color: #a33147; }
+.check-filter [data-status="passed"] span { background: #d7f2e6; color: #196345; }
+.check-filter button:hover { border-color: #d8ceef; background: white; }
+.check-filter button[aria-pressed="true"] { background: #302545; color: white; box-shadow: 0 2px 4px #24184022; }
+.check-filter button[aria-pressed="true"] span { background: #ffffff29; color: white; }
+.checklist { container-type: inline-size; }
+@container (max-width: 405px) {
+  .check-filter { display: grid; grid-template-columns: 1fr 1fr; }
+  .check-filter button { justify-content: space-between; min-height: 36px; }
+}
 .check-empty { margin: 0; padding: 8px 17px 20px; color: var(--muted); }
 .check-list, .event-list { list-style: none; margin: 0; padding: 0 17px; }
 .check-row { display: flex; align-items: flex-start; gap: 10px; padding: 14px 0; }
@@ -228,7 +264,10 @@ h2 { font-weight: 850; letter-spacing: -.028em; font-size: 17px; }
 .check-row > .badge { margin-top: 3px; }
 .evidence { margin-top: 5px; color: #554f64; font-size: 12px; line-height: 1.45; white-space: pre-wrap; }
 .evidence a, .event-row a { color: var(--deep-purple); }
-.edit-check { margin: 0 -3px 0 -4px; }
+.edit-check { margin: 0 -3px 0 -4px; background: #f5f2fb; color: #6349a7; border-radius: 50%; }
+.check-row:hover .edit-check { color: white; background: var(--purple); }
+.decision-buttons .primary:enabled { background: linear-gradient(110deg, #5631c0, #7654ea); box-shadow: 0 4px 10px #5b39bd29; }
+.decision-buttons .primary:enabled:hover { background: var(--deep-purple); }
 .event-row { display: flex; gap: 10px; padding: 13px 0; overflow-wrap: anywhere; }
 .event-row strong { font-size: 13px; }
 .event-row p { color: var(--muted); font-size: 12px; margin-top: 4px; line-height: 1.5; white-space: pre-wrap; }

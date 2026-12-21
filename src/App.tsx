@@ -145,12 +145,17 @@ function ReleaseDetail({ release, show }: { release: Release; show: (dialog: Dia
             </div>
             {tab === 'checks' ? (
               <>
-                <div className="check-filter">
-                  <label htmlFor="check-filter">Check status</label>
-                  <select id="check-filter" value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
-                    <option value="all">All</option>
-                    {Object.entries(checkLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
+                <div className="check-filter" role="group" aria-label="Check status">
+                  {(['all', 'blocked', 'pending', 'passed'] as const).map((status) => {
+                    const count = status === 'all' ? release.checks.length
+                      : release.checks.filter((check) => check.status === status).length;
+                    return (
+                      <button key={status} data-status={status} aria-pressed={filter === status}
+                        onClick={() => setFilter(status)}>
+                        {status === 'all' ? 'All' : checkLabels[status]} <span>{count}</span>
+                      </button>
+                    );
+                  })}
                 </div>
                 {visibleChecks.length ? <ul className="check-list">
                   {visibleChecks.map((check) => <CheckRow key={check.id} check={check} locked={locked}
@@ -175,9 +180,9 @@ function ReleaseDetail({ release, show }: { release: Release; show: (dialog: Dia
             {!locked && (
               <div className="decision-buttons">
                 <button className="button primary" disabled={!allPassed}
-                  onClick={() => show({ kind: 'decision', action: 'approve' })}>Record go decision <ArrowRight size={17} /></button>
+                  onClick={() => show({ kind: 'decision', action: 'approve' })}>Record go decision {allPassed ? <ArrowRight size={17} /> : <ShieldCheck size={17} />}</button>
                 <button className="button secondary" disabled={release.status === 'on_hold'}
-                  onClick={() => show({ kind: 'decision', action: 'hold' })}>Record no-go</button>
+                  onClick={() => show({ kind: 'decision', action: 'hold' })}><CirclePause size={17} /> Record no-go</button>
               </div>
             )}
             {release.status === 'approved' && <button className="button secondary full"

@@ -24,11 +24,14 @@ test('the landing page opens a checkout sandbox that persists, isolates, and res
         if (new URL(request.url()).pathname.startsWith('/api/')) backendRequests.push(request.url());
       });
       await page.goto(url);
-      const landingTitle = page.getByRole('heading', { name: 'Know what’s blocking your release.' });
+      const landingTitle = page.getByRole('heading', { name: 'Would you ship this release?' });
       await expect(landingTitle).toBeVisible();
+      await page.getByRole('button', { name: 'After the fix' }).click();
+      await expect(page.getByText(/One authorization on retry/)).toBeVisible();
+      await page.getByRole('button', { name: 'Failed test' }).click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       await page.getByRole('link', { name: 'See the workflow' }).click();
-      await expect(page.getByRole('heading', { name: 'From blocker to rollback' })).toBeInViewport();
+      await expect(page.getByRole('heading', { name: 'Inside the checkout release' })).toBeInViewport();
       await page.getByRole('link', { name: 'Open the release board' }).click();
       const approval = page.getByRole('button', { name: 'Record go decision' });
       await expect(page.getByText('Changes stay in this browser tab.', { exact: false })).toBeVisible();
