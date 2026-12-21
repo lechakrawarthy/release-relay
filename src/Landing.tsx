@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, ArrowUpRight, CircleCheck, RotateCcw, ShieldAlert } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, CircleCheck, RotateCcw, ShieldAlert } from 'lucide-react';
 import { Brand } from './Brand.tsx';
 import './landing.css';
 
@@ -7,9 +7,9 @@ const demoPath = '#demo-checkout';
 const repository = 'https://github.com/lechakrawarthy/release-relay';
 
 const steps = [
-  { icon: ShieldAlert, title: 'Find the failed check', caption: 'Open the payment smoke test to see what failed and who owns the rerun.' },
-  { icon: CircleCheck, title: 'Review the rerun', caption: 'Add the new result and approve the release once every required check passes.' },
-  { icon: RotateCcw, title: 'Plan for recovery', caption: 'If errors spike after rollout, follow the recovery steps and log the outcome.' },
+  { icon: ShieldAlert, title: 'The hold', caption: 'Alex retries a payment in staging. The same order gets two authorizations, so Maya puts the release on hold.' },
+  { icon: CircleCheck, title: 'The rerun', caption: 'After the fix, the retry returns a single authorization. Alex adds the result to the check. Maya can now approve the release.' },
+  { icon: RotateCcw, title: 'The fallback', caption: 'If checkout errors exceed 2% for five minutes, the on-call engineer knows which flag to disable and which version to restore.' },
 ];
 
 export function Landing() {
@@ -24,19 +24,24 @@ export function Landing() {
       </header>
       <main>
         <section className="landing-hero" aria-labelledby="landing-title">
+          <div className="relay-trails" aria-hidden="true">
+            {Array.from({ length: 20 }, (_, index) => (
+              <i key={index} style={{ transform: 'rotate(' + (-16 + index * 1.15) + 'deg)' }} />
+            ))}
+          </div>
           <div className="landing-shell landing-hero-grid">
             <div className="landing-intro">
-              <h1 id="landing-title">Would you ship <span>this release?</span></h1>
-              <p>A payment retry triggered a second authorization. Use Release Relay to hold the rollout, review the fix, and decide when checkout is ready.</p>
+              <h1 id="landing-title">Are we ready <span>to ship?</span></h1>
+              <p>See which checks are still open, who’s on them, and how to roll back if something goes wrong.</p>
               <div className="landing-actions">
-                <a className="landing-cta" href={demoPath}>Try the checkout demo <ArrowRight size={19} aria-hidden="true" /></a>
-                <a className="landing-workflow-link" href="#workflow">See the workflow</a>
+                <a className="landing-cta" href={demoPath}>Explore the demo <ArrowRight size={19} aria-hidden="true" /></a>
+                <a className="landing-workflow-link" href="#workflow">Follow a release <ArrowDown size={15} /></a>
               </div>
             </div>
             <figure className="landing-preview">
               <div className="landing-preview-bar" role="group" aria-label="Compare checkout results">
                 <button aria-pressed={!approved} onClick={() => setApproved(false)}>
-                  <ShieldAlert size={16} /> Failed test
+                  <ShieldAlert size={16} /> First run
                 </button>
                 <ArrowRight size={16} aria-hidden="true" />
                 <button aria-pressed={approved} onClick={() => setApproved(true)}>
@@ -45,6 +50,9 @@ export function Landing() {
               </div>
               <div className="landing-shot">
                 <div className="preview-service"><strong>checkout-api</strong><code>v2.8.0</code></div>
+                <div className="preview-progress" aria-hidden="true" data-passed={approved}>
+                  <i /><i /><i />
+                </div>
                 <div className="preview-result" data-passed={approved}>
                   {approved ? <CircleCheck /> : <ShieldAlert />}
                   <strong>{approved ? 'Ready for approval' : 'Approval blocked'}</strong>
@@ -59,8 +67,9 @@ export function Landing() {
                 })}
               </div>
               <figcaption aria-live="polite">
-                <strong>Alex Rivera · Payment smoke test</strong>
-                {approved ? 'One authorization on retry. The fix passed in staging.' : 'The retry created a second authorization for the same order.'}
+                <span className="preview-avatar" aria-hidden="true">AR</span>
+                <strong>Alex Rivera <span>· Payment smoke test</span></strong>
+                {approved ? 'I retried the same order in staging. Just one authorization this time.' : 'I retried the payment and got two authorizations for the same order.'}
               </figcaption>
             </figure>
           </div>
@@ -68,7 +77,7 @@ export function Landing() {
 
         <section id="workflow" className="landing-workflow" aria-labelledby="workflow-title">
           <div className="landing-shell">
-            <h2 id="workflow-title">Inside the checkout release</h2>
+            <h2 id="workflow-title">One order, <em>two authorizations.</em></h2>
             <div className="landing-steps">
               {steps.map(({ icon: Icon, title, caption }) => (
                 <article className="landing-step" key={title}>
@@ -77,7 +86,7 @@ export function Landing() {
                 </article>
               ))}
             </div>
-            <a className="landing-workflow-cta" href={demoPath}>Open the release board <ArrowRight size={18} aria-hidden="true" /></a>
+            <a className="landing-workflow-cta" href={demoPath}>Review the checkout release <ArrowRight size={18} aria-hidden="true" /></a>
           </div>
         </section>
       </main>

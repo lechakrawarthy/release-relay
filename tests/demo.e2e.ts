@@ -24,15 +24,15 @@ test('the landing page opens a checkout sandbox that persists, isolates, and res
         if (new URL(request.url()).pathname.startsWith('/api/')) backendRequests.push(request.url());
       });
       await page.goto(url);
-      const landingTitle = page.getByRole('heading', { name: 'Would you ship this release?' });
+      const landingTitle = page.getByRole('heading', { name: 'Are we ready to ship?' });
       await expect(landingTitle).toBeVisible();
       await page.getByRole('button', { name: 'After the fix' }).click();
-      await expect(page.getByText(/One authorization on retry/)).toBeVisible();
-      await page.getByRole('button', { name: 'Failed test' }).click();
+      await expect(page.getByText(/Just one authorization/)).toBeVisible();
+      await page.getByRole('button', { name: 'First run' }).click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      await page.getByRole('link', { name: 'See the workflow' }).click();
-      await expect(page.getByRole('heading', { name: 'Inside the checkout release' })).toBeInViewport();
-      await page.getByRole('link', { name: 'Open the release board' }).click();
+      await page.getByRole('link', { name: 'Follow a release' }).click();
+      await expect(page.getByRole('heading', { name: 'One order, two authorizations.' })).toBeInViewport();
+      await page.getByRole('link', { name: 'Review the checkout release' }).click();
       const approval = page.getByRole('button', { name: 'Approve release' });
       await expect(page.getByText('Changes stay in this browser tab.', { exact: false })).toBeVisible();
       await expect(approval).toBeDisabled();
@@ -59,7 +59,7 @@ test('the landing page opens a checkout sandbox that persists, isolates, and res
       await expect(page.getByText('2 of 3 required checks passed')).toBeVisible();
       await page.getByRole('link', { name: 'Release Relay overview' }).click();
       await expect(landingTitle).toBeVisible();
-      await page.getByRole('link', { name: 'Try the checkout demo' }).click();
+      await page.getByRole('link', { name: 'Explore the demo' }).click();
       await expect(approval).toBeDisabled();
       assert.deepEqual(backendRequests, []);
     } finally {
